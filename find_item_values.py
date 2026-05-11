@@ -12,6 +12,7 @@ class item_entry:
     id = ENTRY_UNDEFINED
     price = ENTRY_UNDEFINED
     price_post = ENTRY_UNDEFINED
+    count = ENTRY_UNDEFINED
     inherits_from = ENTRY_UNDEFINED
 
 def read_json(fileName):
@@ -38,63 +39,102 @@ def parse_file(fileName):
     file = open(fileName)
     j = json.load(file)
     for x in j:
-        new_entry = dict()
+        new_entry = item_entry()
         if not('id' in x):
             continue
-        new_entry['id'] = x['id']
+        new_entry.id = x['id']
         inherits = 'copy-from' in x
-        new_entry['copy-from'] = x['copy-from'] if inherits else DOES_NOT_INHERIT
+        new_entry.inherits_from = x['copy-from'] if inherits else DOES_NOT_INHERIT
         
-        if inherits:
-            new_entry['price'] = x['price'] if 'price' in x else KEY_ABSENT
-            new_entry['price_postapoc'] = x['price_postapoc'] if 'price_postapoc' in x else KEY_ABSENT
-            new_entry['count'] = x['count'] if 'count' in x else KEY_ABSENT
-        else:
-            new_entry['price'] = x['price'] if 'price' in x else 0
-            new_entry['price_postapoc'] = x['price_postapoc'] if 'price_postapoc' in x else KEY_ABSENT
-            new_entry['count'] = x['count'] if 'count' in x else 1
+        new_entry.price = x['price'] if 'price' in x else KEY_ABSENT
+        new_entry.price_post = x['price_postapoc'] if 'price_postapoc' in x else KEY_ABSENT
+        new_entry.count = x['count'] if 'count' in x else KEY_ABSENT
 
-        if new_entry['copy-from']  == KEY_ABSENT:
-            if(new_entry'price_postapoc' == KEY_ABSENT)
-            perm_registry[new_entry['id']] = new_entry
+        if new_entry.inherits_from  == DOES_NOT_INHERIT:
+            if new_entry.price == KEY_ABSENT:
+                new_entry.price = 0
+            if new_entry.count == KEY_ABSENT:
+                new_entry.count == 1
+            perm_registry[new_entry.id] = new_entry
         else:
-            temp_registry[new_entry['id']] = new_entry
+            temp_registry[new_entry.id] = new_entry
 
-def print_temp_registry():
-    print(f"Printing Item Registries, temporary registry, length: {len(temp_registry)}:")
-    for x in temp_registry:
-        print(x)
+def print_temp_registry(detailed = False):
+    print(f"Printing temporary registry, length: {len(temp_registry)}:")
+    print_registry(temp_registry, detailed)
     print('-----------------------------------------------')
 
-def print_perm_registry():
-    print(f"Printing Item Registries, permanent registry, length: {len(perm_registry)}:")
-    for x in perm_registry:
-        print(x)
+def print_perm_registry(detailed = False):
+    print(f"Printing permanent registry, length: {len(perm_registry)}:")
+    print_registry(perm_registry, detailed)
     print('-----------------------------------------------')
+
+def leftpad(obj, length):
+    base = str(obj)
+    while len(base) < length:
+        base = " " + base
+    return base
+
+def rightpad(obj, length):
+    base = str(obj)
+    while len(base) < length:
+        base += " "
+    return base
+
+
+def print_registry(registry, detailed):
+    print(f"{leftpad('ID', 25)}{leftpad('Inherits-From', 25)}{leftpad('Price',16)}{leftpad('Price_Post',16)}{leftpad('Count',8)}")
+    for x in registry:
+        inst = registry[x]
+        str_inherits_from = str(inst.inherits_from) if inst.inherits_from != DOES_NOT_INHERIT else "NONE"
+        print(f"{leftpad(inst.id, 25)}{leftpad(str_inherits_from, 25)}{leftpad(inst.price,16)}{leftpad(inst.price_post,16)}{leftpad(inst.count,8)}")
+
 
 def print_registry_diagnostics():
-    print("Print Registry Diagnostics:")
-    print(f"Length of Temp Registry: {len(temp_registry)}")
-    print(f"Length of Perm Registry: {len(perm_registry)}")
+    print("Printing registry diagnostics:")
+    print(f"Length of temp registry: {len(temp_registry)}")
+    print(f"Length of perm registry: {len(perm_registry)}")
 
 def resolve_inheritances():
-    length_at_start = len(temp_registry)
-    for x in temp_registry:
-        parent_id = x['copy-from']
-        if(parent_id in perm_registry):
-            parent = perm_registry[parent_id]
-            if x['price'] == KEY_ABSENT:
-                x['price'] = parent['price']
-            if x['price_postapoc'] == KEY_ABSENT:
-                x['price'] = parent['price']
-            if x['count'] == KEY_ABSENT:
-                x['count'] == parent['count']
+    to_be_moved = list()
+    moved_last_iteration = 9999
+    while(moved_last_iteration > 0):
+        for id in temp_registry:
+            obj = temp_registry[id]
+            parent_id = obj.inherits_from
+            if(parent_id in perm_registry):
+                to_be_moved.append(id)
+                
+        moved_last_iteration = len(to_be_moved)
+        print(f"Found {moved_last_iteration} items to move")
+        for id in to_be_moved:
+            inherit(id)
+            perm_registry[id] = temp_registry.pop(id)
+        to_be_moved.clear()
             
-    processed = length_at_start - len(temp_registry)
-    print(f"Removed {processed} items from temp registry")
+def inherit(child_id):
+    child = temp_registry[child_id]
+    parent_id = child.inherits_from
+    parent = perm_registry[parent_id]
+
+    if child.price == KEY_ABSENT:
+        child.price = parent.price
+    if child.price_post == KEY_ABSENT:
+        child.price_post = parent.price_post
+    if child.count == KEY_ABSENT:
+        child.count = parent.count
+
+list_of_files = list()
+
+
+
 
 parse_file("D:\Games\CDDA-git\data\json\items\\fuel.json")
+print_perm_registry()
+print_temp_registry(True)
 resolve_inheritances()
+print_perm_registry()
+print_temp_registry(True)
 
 
 #for x in perm_registry:
