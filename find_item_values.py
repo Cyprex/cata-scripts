@@ -1,12 +1,13 @@
 import json
+import os
 
 perm_registry = dict()
 temp_registry = dict()
 
 #poor mans defines
-KEY_ABSENT = -1
-DOES_NOT_INHERIT = -1
-ENTRY_UNDEFINED = -2
+KEY_ABSENT = -1337
+DOES_NOT_INHERIT = -999
+ENTRY_UNDEFINED = -250
 
 class item_entry:
     id = ENTRY_UNDEFINED
@@ -36,13 +37,17 @@ def parse_price(Obj):
     return price
 
 def parse_file(fileName):
-    file = open(fileName)
+    file = open(fileName, "r", encoding="utf-8")
     j = json.load(file)
     for x in j:
         new_entry = item_entry()
-        if not('id' in x):
+        if 'id' in x:
+            new_entry.id = x['id']
+        elif 'abstract' in x:
+            new_entry.id = x['abstract']
+        else:
             continue
-        new_entry.id = x['id']
+        
         inherits = 'copy-from' in x
         new_entry.inherits_from = x['copy-from'] if inherits else DOES_NOT_INHERIT
         
@@ -59,6 +64,10 @@ def parse_file(fileName):
         else:
             temp_registry[new_entry.id] = new_entry
 
+#---------------------#
+#   Pretty Printing   #
+#---------------------#
+
 def print_temp_registry(detailed = False):
     print(f"Printing temporary registry, length: {len(temp_registry)}:")
     print_registry(temp_registry, detailed)
@@ -69,6 +78,7 @@ def print_perm_registry(detailed = False):
     print_registry(perm_registry, detailed)
     print('-----------------------------------------------')
 
+#Coming soon to a package manager near you
 def leftpad(obj, length):
     base = str(obj)
     while len(base) < length:
@@ -80,7 +90,6 @@ def rightpad(obj, length):
     while len(base) < length:
         base += " "
     return base
-
 
 def print_registry(registry, detailed):
     print(f"{leftpad('ID', 25)}{leftpad('Inherits-From', 25)}{leftpad('Price',16)}{leftpad('Price_Post',16)}{leftpad('Count',8)}")
@@ -124,17 +133,25 @@ def inherit(child_id):
     if child.count == KEY_ABSENT:
         child.count = parent.count
 
-list_of_files = list()
+def parse_directory(dir):
+    files = list()
+    for root, dirs, fileNames in os.walk(dir):
+        for name in fileNames:
+            if name.endswith('.json'):
+                files.append(os.path.join(root, name))
+    for file in files:
+        parse_file(file)
 
+root_dir = 'D:\Games\CDDA-git\data\json\items'
+def parse_subdirectory(subdir):
+    parse_directory(os.path.join(root_dir, subdir))
 
-
-
-parse_file("D:\Games\CDDA-git\data\json\items\\fuel.json")
-print_perm_registry()
-print_temp_registry(True)
+#parse_file("D:\Games\CDDA-git\data\json\items\\fuel.json")
+parse_subdirectory("")
+print_registry_diagnostics()
 resolve_inheritances()
-print_perm_registry()
-print_temp_registry(True)
+print("After resolving:")
+print_registry_diagnostics()
 
 
 #for x in perm_registry:
